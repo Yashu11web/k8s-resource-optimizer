@@ -1,0 +1,114 @@
+---
+# ── Namespace ─────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8s-optimizer
+
+---
+# ── ConfigMap (tuneable thresholds) ──────────────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: optimizer-config
+  namespace: k8s-optimizer
+data:
+  OVERPROVISION_CPU_THRESHOLD: "0.50"
+  OVERPROVISION_MEM_THRESHOLD: "0.50"
+  CPU_SAFETY_BUFFER: "0.60"
+  MEM_SAFETY_BUFFER: "1.50"
+
+---
+# ── Deployment ────────────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-optimizer
+  namespace: k8s-optimizer
+  labels:
+    app: k8s-optimizer
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: k8s-optimizer
+  template:
+    metadata:
+      labels:
+        app: k8s-optimizer
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: optimizer
+          image: k8s-optimizer:1.0.0   # replace with your registry image
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            - configMapRef:
+                name: optimizer-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+---
+# ── Service ───────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-optimizer
+  namespace: k8s-optimizer
+  labels:
+    app: k8s-optimizer
+spec:
+  selector:
+    app: k8s-optimizer
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+  type: ClusterIP
+
+---
+# ── HorizontalPodAutoscaler ───────────────────────────────────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: k8s-optimizer-hpa
+  namespace: k8s-optimizer
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: k8s-optimizer
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

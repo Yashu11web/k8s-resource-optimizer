@@ -1,0 +1,30 @@
+[
+  {
+    "deployment": "api-service",
+    "cpu_request": 1000,
+    "cpu_usage_avg": 180,
+    "memory_request": 2048,
+    "memory_usage_avg": 700
+  },
+  {
+    "deployment": "worker-service",
+    "cpu_request": 500,
+    "cpu_usage_avg": 450,
+    "memory_request": 1024,
+    "memory_usage_avg": 900
+  },
+  {
+    "deployment": "cache-service",
+    "cpu_request": 800,
+    "cpu_usage_avg": 560,
+    "memory_request": 4096,
+    "memory_usage_avg": 2800
+  },
+  {
+    "deployment": "batch-job",
+    "cpu_request": 2000,
+    "cpu_usage_avg": 100,
+    "memory_request": 8192,
+    "memory_usage_avg": 300
+  }
+]
